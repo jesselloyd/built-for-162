@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; frame-src https://biblia.com https://*.biblia.com https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0b162a">
+<meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Built for 162">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+<title>Built for 162</title>
+</head>
+<body>
+
+<aside id="banner" aria-label="Install the app" hidden>
+  <button class="icon" id="bannerX" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <img src="icon-192.png" alt="" width="52" height="52">
+  <p><strong>Built for 162</strong><span>Add to Home Screen</span></p>
+  <button id="bannerGo">Install</button>
+</aside>
+
+<main id="lock" hidden>
+  <span class="emblem" role="img" aria-label="Built for 162. Strength, character, faith. Galatians 6:9"></span>
+  <form id="lockForm">
+    <label for="phrase">Family passphrase</label>
+    <input id="phrase" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
+    <button class="btn primary" id="unlock">Open</button>
+    <p id="lockMsg" role="status"></p>
+    <p class="hint">You only need to enter this once on each device.</p>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header class="top"><span class="emblem" role="img" aria-label="Built for 162. Strength, character, faith. Galatians 6:9"></span><button class="icon" id="openSettings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
+
+  <main id="views">
+    <section id="today" aria-label="Daily thought">
+      <div class="hero">
+        <div class="daynav">
+          <button class="icon" id="prev" aria-label="Previous day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <h1 id="day"></h1>
+          <button class="icon" id="next" aria-label="Next day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+        <p id="theme"></p>
+        <p id="thought"></p>
+        <div class="refrow"><p id="ref"></p><button class="icon" id="share" aria-label="Share this thought"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M8 7l4-3.5 4 3.5M7 10.5H5.5V20h13v-9.5H17"/></svg></button></div>
+      </div>
+      <div class="pad">
+        <p class="note" id="season" hidden></p>
+        <button class="btn primary wide" id="read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.6-5-2-8-2v14c3 0 6 .4 8 2 2-1.6 5-2 8-2V4c-3 0-6 .4-8 2zM12 6v14"/></svg><span id="readLabel"></span></button>
+        <button class="chcard" id="chCard" hidden><span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.5"/></svg></span><span><small id="chCardTop"></small><strong id="chCardTitle"></strong><span id="chCardSub"></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <article class="reflection" id="reflection" aria-labelledby="noteHead" hidden>
+          <h2 id="noteHead"><i class="mark" aria-hidden="true"></i>Reflection<span id="readTime"></span></h2>
+          <div class="rich" id="noteText"></div>
+          <p class="hint" id="noteAhead" hidden>Hidden from readers until this day arrives.</p>
+        </article>
+        <button class="btn wide" id="write" hidden></button>
+        <button class="btn quiet wide" id="editDayText" hidden>Edit this thought</button>
+        <button class="btn quiet wide" id="backToday" hidden>Back to today</button>
+        <p class="note" id="status" role="status"></p>
+        <div class="season"><progress id="progress" max="365" aria-labelledby="count"></progress><p id="count"></p></div>
+      </div>
+    </section>
+
+    <section id="calendar" aria-label="Calendar" hidden>
+      <div class="hero slim">
+        <div class="daynav">
+          <button class="icon" id="pm" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <div><h1 id="month"></h1><p id="monthTheme"></p></div>
+          <button class="icon" id="nm" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </div>
+      <div class="pad">
+        <div class="week" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+        <div class="grid" id="grid"></div>
+        <p class="key"><span><i class="k read"></i>Read</span><span><i class="mark"></i>Reflection</span><span><i class="k now"></i>Today</span><span id="keyCh" hidden><i class="k chk"></i>Challenge score</span></p>
+        <button class="btn wide" id="calChallenge" hidden>Open the 21-day challenge</button>
+      </div>
+    </section>
+
+    <section id="challenge" aria-label="21-day challenge" hidden>
+      <div class="hero slim">
+        <p class="over">Fit for 2027</p>
+        <div class="daynav">
+          <button class="icon" id="chPrev" aria-label="Previous challenge day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <div><h1 id="chDay"></h1><p id="chDate"></p></div>
+          <button class="icon" id="chNext" aria-label="Next challenge day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </div>
+      <div class="pad ch">
+        <div class="soon" id="chSoon" hidden><p><strong>Starts Monday, January 4.</strong> <span class="for-admin">You can read ahead, look over the eating guide, and sign the covenant now.</span><span class="for-family">Come back each day to see how it's going.</span></p><a class="btn for-admin" id="remind" href="challenge-reminder.ics">Add a 4:00 a.m. calendar reminder</a></div>
+        <div class="intro"><h2 id="chWeek"></h2><p id="chWhy"></p><p class="for-family" id="chFollow"></p></div>
+        <div class="jump" role="group" aria-label="Jump to"><button class="c1" data-jump="c1">Faith</button><button class="c2" data-jump="c2">Body</button><button class="c3" data-jump="c3">Money</button><button class="c4" data-jump="c4">Together</button><button class="c5" data-jump="c5">Score</button></div>
+        <button class="btn wide" id="editCh" hidden>Edit this day</button><p class="note" id="chSaved" role="status"></p>
+        <article class="card c1"><h3>Faith</h3><h2 id="chTitle"></h2><div class="refs" id="chRefs"></div><div class="devo" id="chDevo"></div><h4><span class="for-admin">Talk about it</span><span class="for-family">What they're talking about</span></h4><p id="chAsk"></p><h4>Prayer</h4><p class="devo" id="chPray"></p></article>
+        <article class="card c2"><h3>Body</h3><h2 id="chMove"></h2><p id="chMoveText"></p><details id="chMoves"><summary><span class="for-admin">See the five moves</span><span class="for-family">What the moves look like</span></summary><ul class="moves" id="chMoveList"></ul></details><h4>Food</h4><p id="chFood"></p><button class="btn wide" id="openGuide"><span class="for-admin">Eating and safety guide</span><span class="for-family">About the eating plan</span></button></article>
+        <article class="card c3"><h3>Money</h3><p id="chMoney"></p><button class="btn wide for-admin" id="openSaver">Savings calculator</button></article>
+        <article class="card c4"><h3>Together</h3><p id="chCheer"></p><h4><span class="for-admin">Ask each other tonight</span><span class="for-family">What they're asking each other tonight</span></h4><p id="chEve"></p><button class="btn wide" id="openCovenant"><span class="for-admin">Marriage covenant</span><span class="for-family">Read their marriage covenant</span></button></article>
+        <article class="card c5"><h3>Scorecard</h3>
+          <div class="scoreline"><div class="ring" id="scoreRing"><span id="scoreN"></span></div><p id="scoreText" role="status"></p></div>
+          <div class="checks" id="checks"></div><p class="note" id="chLocked" hidden></p>
+          <p class="hint" id="chWho"></p><p class="note" id="syncMsg" role="status"></p>
+          <dl class="totals" id="totals"></dl>
+          <h4>All 21 days</h4><div id="strip"></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="creed" aria-label="Creed" hidden>
+      <div class="hero slim"><h1>The Built for 162 Creed</h1></div><div class="pad creed"><div id="creedBody"></div></div>
+    </section>
+  </main>
+
+  <nav aria-label="Main">
+    <button data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>Today</button>
+    <button data-tab="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7"/></svg>Calendar</button>
+    <button data-tab="challenge" id="chTab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.5"/></svg>Challenge</button>
+    <button data-tab="creed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7.5-3.6 7.5-10V5L12 2.5 4.5 5v6c0 6.4 7.5 10 7.5 10z"/></svg>Creed</button>
+  </nav>
+</div>
+
+<dialog id="verse" class="sheet" aria-labelledby="verseRef">
+  <div class="sheethead">
+    <h2 id="verseRef"></h2>
+    <div class="seg" id="versions" role="group" aria-label="Translation"><button data-v="esv">ESV</button><button data-v="nkjv">NKJV</button></div>
+    <button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="frame"><p id="frameMsg" role="status"></p></div>
+  <p class="sheetfoot">The day's passage is marked in the margin. <a id="verseOut" target="_blank" rel="noopener noreferrer">Open in browser</a></p>
+</dialog>
+
+<dialog id="settings" class="sheet" aria-labelledby="setTitle">
+  <div class="sheethead"><h2 id="setTitle">Settings</h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheetbody">
+    <div class="row"><span>Text size</span><div class="seg" data-pref="size" role="group" aria-label="Text size"><button data-v="s">Normal</button><button data-v="m">Large</button><button data-v="l">Largest</button></div></div>
+    <h3 class="first">Colors</h3>
+    <div class="palettes" id="palettes" role="group" aria-label="Colors"></div>
+    <div class="row"><span>Appearance</span><div class="seg" data-pref="look" role="group" aria-label="Appearance"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+    <div class="row"><span>Bible</span><div class="seg" data-pref="bible" role="group" aria-label="Bible translation"><button data-v="esv">ESV</button><button data-v="nkjv">NKJV</button></div></div>
+    <h3>This device</h3>
+    <p class="note" id="installHelp"></p><button class="btn wide" id="installRow" hidden>Install the app</button>
+    <button class="btn wide" id="lockNow">Lock this device</button>
+    <p class="hint">Locking asks for the family passphrase again. Days you've marked as read stay saved.</p>
+    <h3>Admin</h3>
+    <div id="authorOff">
+      <details><summary>Set up this device as the admin</summary>
+        <form id="authorForm">
+          <label for="repo">GitHub repository</label>
+          <input id="repo" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="username/repository">
+          <label for="token">Admin key</label>
+          <input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
+          <label class="opt"><input type="checkbox" id="roleCheck"><span>Checklist only. This device can't write reflections or edit wording.</span></label>
+          <p class="hint">The key stays on this device. Don't share it with anyone who shouldn't be able to change the app.</p>
+          <button class="btn primary wide" id="authorGo">Turn on admin access</button>
+        </form>
+      </details>
+    </div>
+    <div id="authorOn" hidden>
+      <p id="authorRepo"></p>
+      <p class="note" id="syncAll" role="status"></p><button class="btn wide" id="sendNow" hidden>Publish now</button>
+      <div class="pair" id="noteTools"><button class="btn" id="copyOut">Back up</button><button class="btn" id="copyIn">Restore</button></div>
+      <button class="btn wide" id="authorStop">Remove admin access</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="note" id="authorMsg" role="status"></p>
+  </div>
+</dialog>
+
+<dialog id="edit" class="sheet" aria-labelledby="editDay">
+  <div class="sheethead"><h2 id="editDay"></h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheetbody">
+    <p class="quote" id="editThought"></p>
+    <div class="toolwrap"><div class="tools" id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-do="bold" aria-label="Bold" aria-pressed="false"><b>B</b></button><button type="button" data-do="italic" aria-label="Italic" aria-pressed="false"><i>I</i></button><button type="button" data-do="h3" aria-label="Heading" aria-pressed="false"><b>H</b></button><button type="button" data-do="quote" aria-label="Quote" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h4v5a4 4 0 01-3 4M14 8h4v5a4 4 0 01-3 4"/></svg></button><button type="button" data-do="list" aria-label="Bulleted list" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6v.01M4.5 12v.01M4.5 18v.01"/></svg></button><button type="button" data-do="link" aria-label="Link" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg></button><button type="button" data-do="photo" aria-label="Photo or GIF"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 3.5 3 3-2.5 5 4"/></svg></button><button type="button" data-do="video" aria-label="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="2.5"/><path d="M15.5 11l5-3v8l-5-3z"/></svg></button></div>
+      <div id="insertPanel" hidden><form id="panelForm"><label for="panelUrl" id="panelLabel"></label><div class="pair"><input id="panelUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="btn primary">Add</button></div></form><button type="button" class="btn wide" id="pickClip">Choose a short clip from this device</button><p class="note" id="panelMsg" role="status"></p><button type="button" class="btn quiet" id="panelX">Cancel</button></div></div>
+    <div id="editor" class="rich" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Reflection for this day" data-placeholder="Write today's reflection for the family"></div>
+    <input type="file" id="pickPhoto" accept="image/*" multiple hidden><input type="file" id="pickClipFile" accept="video/*" hidden>
+    <p class="note" id="editMsg" role="status"></p>
+    <button class="btn primary wide" id="publishNote">Publish</button>
+    <button class="btn quiet wide" id="removeNote" hidden>Remove reflection</button>
+  </div>
+</dialog>
+<dialog id="guide" class="sheet" aria-labelledby="guideT"><div class="sheethead"><h2 id="guideT"><span class="for-admin">Eating and safety guide</span><span class="for-family">The eating plan</span></h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sheetbody"><h3><span class="for-admin">Fill your plate with</span><span class="for-family">What they're eating</span></h3><ul id="eatList" class="cols"></ul><h3><span class="for-admin">Set aside for 21 days</span><span class="for-family">What they're going without</span></h3><ul id="skipList" class="cols"></ul><h3 class="for-admin">Stay safe</h3><ul class="for-admin" id="safeList"></ul><p class="for-family">Thinking about trying it yourself? Talk with your doctor first if you're pregnant or nursing, have a health condition or a history of disordered eating, or take medication. Kids and teens shouldn't fast or cut back on food.</p><p class="hint">This plan is general information, not medical advice.</p></div></dialog>
+<dialog id="covenant" class="sheet" aria-labelledby="covenantT"><div class="sheethead"><h2 id="covenantT"><span class="for-admin">Our marriage covenant</span><span class="for-family">Their marriage covenant</span></h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sheetbody"><div class="devo" id="covText"></div><button class="btn wide" id="covRef"></button><p id="signed" class="signed"></p><form id="signForm" hidden><label for="sign1">First name</label><input id="sign1" type="text" autocomplete="off" maxlength="40"><label for="sign2">Spouse's first name</label><input id="sign2" type="text" autocomplete="off" maxlength="40"><button class="btn primary wide" id="signGo">Sign together</button></form><p class="note" id="signMsg" role="status"></p></div></dialog>
+<dialog id="saver" class="sheet" aria-labelledby="saverT"><div class="sheethead"><h2 id="saverT">Savings calculator</h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sheetbody"><p>Enter what you usually spend in a week on each of these. This shows what you could save by setting them aside.</p><div id="spendRows" class="spend"></div><dl class="saveout" id="saveOut"></dl><p class="hint">These amounts stay on this phone.</p></div></dialog>
+<dialog id="words" class="sheet" aria-labelledby="wordsT"><div class="sheethead"><h2 id="wordsT"></h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sheetbody"><div id="wordFields"></div><p class="note" id="wordMsg" role="status"></p><button class="btn primary wide" id="publishWords">Publish</button></div></dialog>
+<dialog id="howto" class="sheet" aria-labelledby="howtoT"><div class="sheethead"><h2 id="howtoT">Install Built for 162</h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sheetbody">
+  <ol class="steps" id="stepsIos" hidden><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2"/></svg><span>Tap <strong>Share</strong> in the browser's toolbar. If you don't see it, tap the <strong>•••</strong> button first.</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span>Scroll down and tap <strong>Add to Home Screen</strong>.</span></li><li><img src="icon-192.png" alt="" width="32" height="32"><span>Tap <strong>Add</strong>. Then open the app from your Home Screen and enter the passphrase there.</span></li></ol>
+  <ol class="steps" id="stepsAndroid" hidden><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v.01M12 12v.01M12 19v.01" stroke-width="3.5"/></svg><span>Tap your browser's menu button.</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span></li><li><img src="icon-192.png" alt="" width="32" height="32"><span>Confirm, then open the app from your Home Screen.</span></li></ol>
+</div></dialog>
+<script src="app.js"></script>
+</body>
+</html>
