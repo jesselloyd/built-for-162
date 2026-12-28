@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; frame-src https://www.biblegateway.com https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://api.esv.org; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; frame-src https://www.biblegateway.com https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0b162a">
 <meta name="robots" content="noindex, nofollow">
@@ -165,10 +165,20 @@
       <p id="authorRepo"></p>
       <p class="note" id="syncAll" role="status"></p><button class="btn wide" id="sendNow" hidden>Publish now</button>
       <div class="pair" id="noteTools"><button class="btn" id="copyOut">Back up</button><button class="btn" id="copyIn">Restore</button></div>
+      <div id="esvBox"><details><summary>Show the ESV in the app's own style</summary>
+        <form id="esvForm">
+          <label for="esvKey">ESV key from Crossway</label>
+          <input id="esvKey" type="password" autocomplete="off">
+          <p class="hint">The key is saved for the whole family, encrypted. To remove it, leave the box empty and tap Save.</p>
+          <button class="btn primary wide" id="esvGo">Save</button>
+          <p class="note" id="esvMsg" role="status"></p>
+        </form>
+      </details></div>
       <button class="btn wide" id="authorStop">Remove admin access</button>
       <input type="file" id="file" accept=".json,application/json" hidden>
     </div>
     <p class="note" id="authorMsg" role="status"></p>
+    <details><summary>Bible copyright</summary><p class="hint">Scripture quotations marked “ESV” are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved. The ESV text may not be quoted in any publication made available to the public by a Creative Commons license. The ESV may not be translated into any other language. Users may not copy or download more than 500 verses of the ESV Bible or more than one half of any book of the ESV Bible.</p></details>
   </div>
 </dialog>
 

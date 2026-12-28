@@ -567,7 +567,7 @@ function guessRepo() {
   return `${m[1]}/${location.pathname.split('/')[1] || location.hostname}`;
 }
 function authorPanel() {
-  $('authorOff').hidden = !!author; $('authorOn').hidden = !author; $('authorMsg').textContent = '';
+  $('authorOff').hidden = !!author; $('authorOn').hidden = !author; $('esvBox').hidden = !canWrite(); $('authorMsg').textContent = '';
   if (author) { $('authorRepo').textContent = (canWrite() ? 'Reflections, challenge check-offs, and wording changes you make here go out to everyone' : 'Challenge check-offs you make here go out to everyone') + ` through ${author.repo}.`; const wait = Object.keys(ticks).length; $('syncAll').textContent = wait ? 'Some check-offs haven\'t been published yet.' : 'Everything is published.'; $('sendNow').hidden = !wait; $('noteTools').hidden = !canWrite(); } else if ($('repo') && !$('repo').value) $('repo').value = guessRepo();
 }
 $('authorForm').onsubmit = async e => {
@@ -601,25 +601,73 @@ $('file').onchange = async () => {
   catch (e) { $('authorMsg').textContent = why(e); }
 };
 
-/* Bible reader: Bible Gateway's print view in its own frame, separate from this app's data. It shows just the day's verses. */
-function verseUrl(ref, v) { return `https://www.biblegateway.com/passage/?search=${encodeURIComponent(ref.replace('\u2013', '-'))}&version=${v.toUpperCase()}&interface=print`; }
-let loadTimer = 0;
-let passage = '';
+/* Bible reader. With an ESV key from Crossway, the ESV is fetched from them each time and shown in the app's own style.
+   NKJV, or the ESV without a working key, opens Bible Gateway's print view in a frame. No Bible text is kept. */
+const BIBLEFILE = 'bible.json';
+let esvKey = null, verseTurn = 0, loadTimer = 0, passage = '';
+const plainRef = ref => ref.replace('\u2013', '-');
+function verseUrl(ref, v) { return `https://www.biblegateway.com/passage/?search=${encodeURIComponent(plainRef(ref))}&version=${v.toUpperCase()}&interface=print`; }
+async function getEsvKey() {
+  if (esvKey !== null) return esvKey;
+  const r = await fetch(BIBLEFILE, { cache: 'no-cache' });
+  if (r.status === 404) return esvKey = '';
+  if (!r.ok) throw new Error('load');
+  const k = (await openJson(await r.text()))?.esv; return esvKey = typeof k === 'string' ? k : '';
+}
+async function getEsv(ref, key) {
+  const off = ['passage-references', 'footnotes', 'headings', 'short-copyright'].map(x => `&include-${x}=false`).join('');
+  const r = await fetch(`https://api.esv.org/v3/passage/text/?q=${encodeURIComponent(plainRef(ref))}${off}&indent-paragraphs=0&indent-poetry-lines=2`, { headers: { Authorization: `Token ${key}` }, cache: 'no-store', signal: AbortSignal.timeout(9000) });
+  if (!r.ok) throw new Problem(r.status);
+  const t = (await r.json()).passages?.[0]; if (typeof t !== 'string' || !t.trim()) throw new Problem(404); return t;
+}
+function scripture(text) {
+  const box = el('div', { className: 'scripture', tabIndex: 0 });
+  for (const part of text.split(/\n\s*\n/)) {
+    const lines = part.split('\n').filter(l => l.trim()); if (!lines.length) continue;
+    const p = el('p');
+    for (const l of lines) {
+      const row = el('span', { className: lines.length > 1 ? /^ {4,}/.test(l) ? 'line in' : 'line' : '' });
+      for (const bit of l.trim().split(/(\[\d+\])/)) { const m = bit.match(/^\[(\d+)\]$/); if (m) row.append(el('sup', { textContent: m[1] })); else if (bit) row.append(bit.replace(/^ /, '\u00a0')); }
+      p.append(row);
+    }
+    box.append(p);
+  }
+  box.append(el('p', { className: 'from' }, 'ESV \u00b7 ', el('a', { href: 'https://www.esv.org/', target: '_blank', rel: 'noopener noreferrer', textContent: 'www.esv.org' })));
+  return box;
+}
+function clearVerse() { verseTurn++; clearTimeout(loadTimer); $('frame').querySelectorAll('iframe,.scripture').forEach(x => x.remove()); }
 function openVerse(ref) { passage = ref; $('verse').showModal(); loadVerse(); }
-function loadVerse() {
-  const v = prefs.bible; $('verseRef').textContent = passage;
-  $('frame').querySelector('iframe')?.remove(); $('frameMsg').textContent = 'Opening the passage…'; clearTimeout(loadTimer);
-  const f = el('iframe', { title: `${passage}, ${v.toUpperCase()}` });
+async function loadVerse() {
+  clearVerse(); const v = prefs.bible, ref = passage, turn = verseTurn;
+  $('verseRef').textContent = ref; $('frameMsg').textContent = 'Opening the passage…';
+  $('frame').classList.toggle('own', v === 'esv' && esvKey !== '');
+  if (v === 'esv') try {
+    const key = await getEsvKey();
+    if (key) { const t = await getEsv(ref, key); if (turn !== verseTurn) return; $('frameMsg').textContent = ''; $('frame').append(scripture(t)); return; }
+  } catch (e) { if (e.code === 401 || e.code === 403) esvKey = null; }
+  if (turn !== verseTurn) return;
+  $('frame').classList.remove('own');
+  const f = el('iframe', { title: `${ref}, ${v.toUpperCase()}` });
   f.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox'); /* no scripts: the words don't need them */
   f.style.opacity = 0; /* not visibility: a frame that starts hidden may not scroll on an iPhone */
   f.onload = () => { clearTimeout(loadTimer); f.style.opacity = ''; };
   loadTimer = setTimeout(() => { $('frameMsg').textContent = 'The passage is taking a while. Check your connection, then try again.'; }, 9000);
-  f.src = verseUrl(passage, v);
+  f.src = verseUrl(ref, v);
   $('frame').append(f);
 }
+$('esvForm').onsubmit = async e => {
+  e.preventDefault(); const key = $('esvKey').value.trim(), say = t => { $('esvMsg').textContent = t; };
+  if (/\s/.test(key)) return say('That doesn\'t look like a key. Copy it again from Crossway\'s page.');
+  $('esvGo').disabled = true; say('Checking…');
+  try {
+    if (key) try { await getEsv('John 3:16', key); } catch (x) { return say(x.code === 401 || x.code === 403 ? 'Crossway didn\'t accept that key. Copy it again from their page.' : 'Couldn\'t reach Crossway. Try again in a minute.'); }
+    await commit(BIBLEFILE, () => key ? { esv: key } : {}); esvKey = key; $('esvKey').value = '';
+    say(key ? 'Saved. The ESV now opens in the app\'s own style for everyone.' : 'Removed. The ESV opens on Bible Gateway\'s page again.');
+  } catch (x) { say(why(x)); } finally { $('esvGo').disabled = false; }
+};
 $('read').onclick = () => openVerse(D[i][2]);
 $('versions').onclick = e => { const v = e.target.dataset.v; if (v && v !== prefs.bible) { setPref('bible', v); loadVerse(); } };
-$('verse').addEventListener('close', () => { clearTimeout(loadTimer); $('frame').querySelector('iframe')?.remove(); });
+$('verse').addEventListener('close', clearVerse);
 for (const d of document.querySelectorAll('dialog')) {
   d.querySelector('[data-close]').onclick = () => d.close();
   d.addEventListener('click', e => { if (e.target === d) d.close(); });
