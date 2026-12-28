@@ -601,26 +601,20 @@ $('file').onchange = async () => {
   catch (e) { $('authorMsg').textContent = why(e); }
 };
 
-/* Bible reader: Biblia's embedded Bible in its own frame, separate from this app's data */
-const BOOKS = { '1 Corinthians': '1Co', '1 John': '1Jn', '1 Peter': '1Pe', '1 Samuel': '1Sa', '1 Thessalonians': '1Th', '1 Timothy': '1Ti', '2 Corinthians': '2Co', '2 Peter': '2Pe', '2 Thessalonians': '2Th', '2 Timothy': '2Ti', Acts: 'Ac', Colossians: 'Col', Daniel: 'Da', Deuteronomy: 'Dt', Ecclesiastes: 'Ec', Ephesians: 'Eph', Exodus: 'Ex', Galatians: 'Ga', Habakkuk: 'Hab', Hebrews: 'Heb', Isaiah: 'Is', James: 'Jas', Jeremiah: 'Je', Job: 'Job', John: 'Jn', Joshua: 'Jos', Lamentations: 'La', Luke: 'Lk', Mark: 'Mk', Matthew: 'Mt', Micah: 'Mic', Nehemiah: 'Ne', Philippians: 'Php', Proverbs: 'Pr', Psalm: 'Ps', Revelation: 'Re', Romans: 'Ro', Titus: 'Tt' };
-function bibliaRef(v) { const [, b, c, r] = v.match(/^(.+) (\d+):(.+)$/); return BOOKS[b] + c + '.' + r.replace('\u2013', '-'); }
+/* Bible reader: Bible Gateway's print view in its own frame, separate from this app's data. It shows just the day's verses. */
+function verseUrl(ref, v) { return `https://www.biblegateway.com/passage/?search=${encodeURIComponent(ref.replace('\u2013', '-'))}&version=${v.toUpperCase()}&interface=print`; }
 let loadTimer = 0;
 let passage = '';
 function openVerse(ref) { passage = ref; $('verse').showModal(); loadVerse(); }
 function loadVerse() {
-  const ref = bibliaRef(passage), v = prefs.bible;
-  $('verseRef').textContent = passage; $('verseOut').href = `https://biblia.com/reference/${ref}?resourceName=${v}`;
+  const v = prefs.bible; $('verseRef').textContent = passage;
   $('frame').querySelector('iframe')?.remove(); $('frameMsg').textContent = 'Opening the passage…'; clearTimeout(loadTimer);
   const f = el('iframe', { title: `${passage}, ${v.toUpperCase()}` });
-  /* Biblia sends phones from its small reader to its full site, which then tries to sign in and is blocked here. ssi=0 skips that.
-     Its scripts stay off on phones: the words don't need them, and they cover the passage with a cookie notice. */
-  const phone = /Android|iPhone|iPod|Mobi/i.test(navigator.userAgent);
-  f.setAttribute('sandbox', (phone ? '' : 'allow-scripts allow-same-origin ') + 'allow-popups allow-popups-to-escape-sandbox');
-  f.style.visibility = 'hidden';
-  f.onload = () => { clearTimeout(loadTimer); f.style.visibility = ''; };
-  loadTimer = setTimeout(() => { $('frameMsg').textContent = 'The passage is taking a while. Check your connection, or use "Open in browser" below.'; }, 9000);
-  f.src = phone ? `https://biblia.com/books/${v}/${ref}?ssi=0`
-    : `https://biblia.com/api/plugins/embeddedbible?resourceName=${v}&layout=minimal&startingReference=${ref}&historyButtons=false&navigationBox=false&resourcePicker=false&shareButton=false`;
+  f.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox'); /* no scripts: the words don't need them */
+  f.style.opacity = 0; /* not visibility: a frame that starts hidden may not scroll on an iPhone */
+  f.onload = () => { clearTimeout(loadTimer); f.style.opacity = ''; };
+  loadTimer = setTimeout(() => { $('frameMsg').textContent = 'The passage is taking a while. Check your connection, then try again.'; }, 9000);
+  f.src = verseUrl(passage, v);
   $('frame').append(f);
 }
 $('read').onclick = () => openVerse(D[i][2]);
