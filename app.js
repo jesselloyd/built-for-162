@@ -107,8 +107,11 @@ const pretty = (d, o = { weekday: 'long', month: 'long', day: 'numeric' }) => ne
 const indexOfDay = d => D.findIndex(x => x[0] === d);
 function nearest() { const t = iso(); if (t < D[0][0]) return 0; if (t > D.at(-1)[0]) return D.length - 1; return indexOfDay(t); }
 
+/* A shared link ends in #2027-01-05 and opens that day. */
+function linkedDay() { const d = location.hash.slice(1), n = isDay(d) ? indexOfDay(d) : -1; if (location.hash) history.replaceState(null, '', location.pathname); return n < 0 ? null : n; }
+addEventListener('hashchange', () => { const n = D ? linkedDay() : null; if (n !== null) { tab('today'); go(n); } });
 function start(content) {
-  C = content; D = C.days; H = C.challenge; baseDays = D.map(x => x[1]); baseCh = H.days.map(x => ({ ...x })); i = nearest(); lastToday = iso();
+  C = content; D = C.days; H = C.challenge; baseDays = D.map(x => x[1]); baseCh = H.days.map(x => ({ ...x })); i = linkedDay() ?? nearest(); lastToday = iso();
   $('creedBody').replaceChildren(...C.creed.body.map(t => el('p', { textContent: t })),
     el('ul', {}, ...C.creed.close.match(/[^.]+\./g).map(t => el('li', { textContent: t.trim() }))),
     el('p', { textContent: C.creed.verse }));
@@ -174,16 +177,75 @@ function watchRead() {
   readTimer = setTimeout(() => { if (D[i][0] === d && tabName === 'today' && !document.hidden) { state.done = [...state.done, d]; persist(); marks(); } }, 3000);
 }
 const NOSAVE = "This couldn't be saved. The browser is blocking storage or is out of space.";
-/* The start of a reflection the family can already read. Ones written ahead are never shared. */
-function noteStart(d) {
-  if (!notes[d] || d > iso()) return '';
-  const t = [...$('noteText').children].filter(x => x.tagName !== 'FIGURE').map(x => x.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
-  return t.length > 160 ? t.slice(0, 160).replace(/\s+\S*$/, '') + '\u2026' : t;
+/* The first line or two of a reflection, as plain text. */
+function noteStart(t = '') {
+  if (t.startsWith(RICH)) { const d = new DOMParser().parseFromString(t.slice(RICH.length), 'text/html').body; d.querySelectorAll('figure').forEach(x => x.remove()); t = [...d.childNodes].map(x => x.textContent).join(' '); }
+  t = t.replace(/\s+/g, ' ').trim(); return t.length > 160 ? t.slice(0, 160).replace(/\s+\S*$/, '') + '\u2026' : t;
+}
+/* Link previews. Messages can't unlock the app, so each reflection gets a small PUBLIC page and picture in s/ with the day's thought
+   and the first line or two. The owner chose this. The admin's phone makes them. Names come from the family key, so they can't be guessed. */
+const MADE = 'built162-previews', ready = {}, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const previewName = async d => 's/' + (await sha(`${load(KEY, '')}|preview|${d}`)).slice(0, 24);
+async function drawPreview(date, thought, words) {
+  const c = el('canvas', { width: 1200, height: 630 }), x = c.getContext('2d'), logo = new Image(); logo.src = 'emblem.webp';
+  await Promise.all([logo.decode(), document.fonts.load('700 60px Cormorant', thought), document.fonts.load('italic 400 40px Garamond162', words)]);
+  const g = x.createRadialGradient(600, 240, 60, 600, 300, 760); g.addColorStop(0, '#29426f'); g.addColorStop(.6, '#14233f'); g.addColorStop(1, '#0b162a'); x.fillStyle = g; x.fillRect(0, 0, 1200, 630);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  const fit = (text, font, size, least, max) => {
+    for (; ; size -= 2) {
+      x.font = font(size); const lines = []; let l = '';
+      for (const w of text.split(/\s+/)) { if (l && x.measureText(l + ' ' + w).width > 1060) { lines.push(l); l = w; } else l = l ? l + ' ' + w : w; } if (l) lines.push(l);
+      if (lines.length <= max || size <= least) { if (lines.length > max) { lines.length = max; lines[max - 1] = lines[max - 1].replace(/\W*\s*\S*$/, '') + '\u2026'; } return { lines, size, font: font(size), h: lines.length * size * 1.16 }; }
+    }
+  };
+  const top = fit(thought.replace(/\s+/g, ' ').trim(), s => `700 ${s}px Cormorant, Georgia, serif`, 66, 44, 3), low = words && fit(words, s => `italic 400 ${s}px Garamond162, Georgia, serif`, 44, 34, 3);
+  const gap = low ? 52 : 0, text = top.h + gap + (low ? low.h : 0), lh = Math.min(230, 630 - text - 96), lw = lh * logo.width / logo.height; let y = (630 - lh - 26 - text) / 2;
+  x.drawImage(logo, 600 - lw / 2, y, lw, lh); y += lh + 26;
+  const put = (b, color) => { x.font = b.font; x.fillStyle = color; for (const l of b.lines) { x.fillText(l, 600, y + b.size * .58); y += b.size * 1.16; } };
+  put(top, '#fff'); if (low) { x.fillStyle = '#e0b354'; x.fillRect(555, y + gap / 2 - 1, 90, 3); y += gap; put(low, '#e4e9f2'); }
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('picture')), 'image/jpeg', .88));
+}
+const safe = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+function previewPage(d, name, v, thought, words) {
+  const root = new URL('./', location.href).href, about = safe(words ? `${thought} ${words}` : thought).replace(/\s+/g, ' ');
+  return `<!doctype html>\n<html lang="en" data-day="${d}" data-v="${v}">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'">\n<meta name="robots" content="noindex, nofollow">\n<title>${pretty(d)}</title>\n<meta property="og:type" content="article">\n<meta property="og:site_name" content="Built for 162">\n<meta property="og:title" content="${pretty(d)}">\n<meta property="og:description" content="${about}">\n<meta property="og:url" content="${root}${name}.html">\n<meta property="og:image" content="${root}${name}.jpg?v=${v}">\n<meta property="og:image:type" content="image/jpeg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<link rel="apple-touch-icon" href="../apple-touch-icon.png">\n<script src="../open.js"></script>\n</head>\n<body><p><a href="../#${d}">Open Built for 162</a></p></body>\n</html>\n`;
+}
+const putFile = (file, content, message) => inLine(async () => {
+  for (let n = 0; ; n++) {
+    const g = await gh(file, 'GET'), old = g.ok ? await g.json() : {}, r = await gh(file, 'PUT', { message, content, sha: old.sha });
+    if (r.ok) return; if (r.status !== 409 && r.status !== 422 || n >= 3) throw new Problem(r.status);
+  }
+});
+let previewing = false;
+async function syncPreviews() {
+  if (previewing || !canWrite()) return; previewing = true;
+  try {
+    const made = load(MADE, {});
+    for (const d of new Set([...Object.keys(notes), ...Object.keys(made)])) {
+      const n = indexOfDay(d); if (n < 0) continue;
+      const name = await previewName(d);
+      if (!notes[d]) { await dropFile(`${name}.html`); await dropFile(`${name}.jpg`); delete made[d]; save(MADE, made); continue; }
+      const thought = D[n][1], words = noteStart(notes[d]), v = (await sha(`2|${d}|${thought}|${words}`)).slice(0, 10); if (made[d] === v) continue;
+      const g = await gh(`${name}.html`, 'GET', null, 'application/vnd.github.raw+json');
+      if (!(g.ok && (await g.text()).includes(`data-v="${v}"`))) {
+        await putFile(`${name}.jpg`, await asBase64(await drawPreview(d, thought, words)), 'Update link preview');
+        await putFile(`${name}.html`, await asBase64(new Blob([previewPage(d, name, v, thought, words)])), 'Update link preview');
+      }
+      made[d] = v; save(MADE, made);
+    }
+  } catch { /* tried again at the next refresh */ } finally { previewing = false; }
+}
+/* Looked up ahead of time, because a phone only opens its share sheet straight after a tap. */
+async function findPreview(d) {
+  if (ready[d] || !notes[d] || d > iso()) return;
+  try { const u = new URL(`${await previewName(d)}.html`, location.href).href; if ((await fetch(u, { method: 'HEAD', cache: 'no-cache' })).ok) ready[d] = u; } catch { /* the plain link still works */ }
 }
 $('share').onclick = async () => {
-  const [date, thought, verse] = D[i], note = noteStart(date), url = new URL('./', location.href).href, text = `${pretty(date)}\n\n${thought}\n${verse}${note ? `\n\n${date === iso() ? 'Today\'s reflection' : 'Reflection'}: ${note}` : ''}`;
+  const [date, thought, verse] = D[i], shown = notes[date] && date <= iso(), note = shown ? noteStart(notes[date]) : '', page = shown && ready[date];
+  const url = page || new URL('./', location.href).href, text = `${pretty(date)}\n\n${thought}\n${verse}${note ? `\n\n${date === iso() ? 'Today\'s reflection' : 'Reflection'}: ${note}` : ''}`;
   try {
-    if (navigator.share) await navigator.share({ text, url });
+    if (navigator.share) await navigator.share(page ? { url } : { text, url });
     else { await navigator.clipboard.writeText(`${text}\n\n${url}`); $('status').textContent = 'Copied. Paste it into a message.'; }
   } catch (e) { if (e.name !== 'AbortError') $('status').textContent = "Sharing isn't available in this browser."; }
 };
@@ -223,7 +285,7 @@ function showNote() {
   const d = D[i][0], t = visibleNote(d), draft = canWrite() && load(DRAFTS, {})[d];
   $('reflection').hidden = !t;
   if ($('noteText').dataset.t !== d + t) { $('noteText').dataset.t = d + t; showRich($('noteText'), t, 'view'); $('readTime').textContent = t ? `${Math.max(1, Math.round(wordCount(t) / 200))} min read` : ''; }
-  $('noteAhead').hidden = !(t && d > iso());
+  $('noteAhead').hidden = !(t && d > iso()); findPreview(d);
   $('write').hidden = $('editDayText').hidden = !canWrite(); $('write').textContent = draft ? 'Finish draft reflection' : t ? 'Edit reflection' : 'Write a reflection';
 }
 async function refreshNotes(force) {
@@ -237,7 +299,7 @@ async function refreshNotes(force) {
       if (r.status === 404) next = {}; else if (!r.ok) return; else next = cleanNotes((await openJson(await r.text())).notes);
     }
     if (busy) return;
-    notes = next; showNote(); if (tabName === 'calendar') grid();
+    notes = next; showNote(); if (tabName === 'calendar') grid(); syncPreviews();
   } catch (e) { if (author) $('status').textContent = why(e); }
 }
 
@@ -404,7 +466,8 @@ async function uploadMedia(id, replace) {
   });
   await shelf('readwrite', st => st.delete(id));
 }
-const dropMedia = id => inLine(async () => { const g = await gh(mediaPath(id), 'GET'); if (g.ok) await gh(mediaPath(id), 'DELETE', { message: 'Remove media', sha: (await g.json()).sha }); }).catch(() => {});
+const dropFile = file => inLine(async () => { const g = await gh(file, 'GET'); if (g.ok) await gh(file, 'DELETE', { message: 'Remove media', sha: (await g.json()).sha }); }).catch(() => {});
+const dropMedia = id => dropFile(mediaPath(id));
 async function prepare(file) {
   if (/^video\//.test(file.type)) {
     if (file.size > 20e6) throw new Error('That clip is over 20 MB. Trim it, or put it on YouTube as unlisted and add the link.');
@@ -503,7 +566,7 @@ async function send(text, done) {
   lockd.forEach(x => x.disabled = true); $('editor').contentEditable = 'false'; $('editMsg').textContent = 'Publishing…';
   try {
     for (const [n, id] of after.entries()) { $('editMsg').textContent = `Uploading photos and clips, ${n + 1} of ${after.length}…`; await uploadMedia(id); }
-    $('editMsg').textContent = 'Publishing…'; await publish({ [day]: text }); before.filter(id => !after.includes(id)).forEach(dropMedia); setDraft(day, null); $('edit').close(); showNote(); if (tabName === 'calendar') grid();
+    $('editMsg').textContent = 'Publishing…'; await publish({ [day]: text }); before.filter(id => !after.includes(id)).forEach(dropMedia); setDraft(day, null); $('edit').close(); showNote(); if (!text) save(MADE, { ...load(MADE, {}), [day]: 'gone' }); syncPreviews(); if (tabName === 'calendar') grid();
     $('status').textContent = done;
   } catch (e) { $('editMsg').textContent = why(e); }
   finally { lockd.forEach(x => x.disabled = false); $('editor').contentEditable = 'true'; }
@@ -531,7 +594,7 @@ function applyEdits(e) {
   edits = cleanEdits(e);
   D.forEach((x, n) => { x[1] = edits.days[x[0]] || baseDays[n]; });
   H.days.forEach((x, k) => { for (const [f] of FIELDS) { const t = edits.challenge[k]?.[f]; x[f] = !t ? baseCh[k][f] : f === 'devo' ? t.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean) : t; } });
-  showThought(); drawTodayCard(); if (tabName === 'challenge') drawWords();
+  showThought(); drawTodayCard(); if (tabName === 'challenge') drawWords(); syncPreviews();
 }
 async function refreshEdits(force) {
   if (!force && Date.now() - editFetch < 100000) return; editFetch = Date.now();
