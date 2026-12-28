@@ -174,11 +174,17 @@ function watchRead() {
   readTimer = setTimeout(() => { if (D[i][0] === d && tabName === 'today' && !document.hidden) { state.done = [...state.done, d]; persist(); marks(); } }, 3000);
 }
 const NOSAVE = "This couldn't be saved. The browser is blocking storage or is out of space.";
+/* The start of a reflection the family can already read. Ones written ahead are never shared. */
+function noteStart(d) {
+  if (!notes[d] || d > iso()) return '';
+  const t = [...$('noteText').children].filter(x => x.tagName !== 'FIGURE').map(x => x.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+  return t.length > 160 ? t.slice(0, 160).replace(/\s+\S*$/, '') + '\u2026' : t;
+}
 $('share').onclick = async () => {
-  const [date, thought, verse] = D[i], text = `${pretty(date)}\n\n${thought}\n${verse}\n\nBuilt for 162`;
+  const [date, thought, verse] = D[i], note = noteStart(date), url = new URL('./', location.href).href, text = `${pretty(date)}\n\n${thought}\n${verse}${note ? `\n\n${date === iso() ? 'Today\'s reflection' : 'Reflection'}: ${note}` : ''}`;
   try {
-    if (navigator.share) await navigator.share({ text });
-    else { await navigator.clipboard.writeText(text); $('status').textContent = 'Copied. Paste it into a message.'; }
+    if (navigator.share) await navigator.share({ text, url });
+    else { await navigator.clipboard.writeText(`${text}\n\n${url}`); $('status').textContent = 'Copied. Paste it into a message.'; }
   } catch (e) { if (e.name !== 'AbortError') $('status').textContent = "Sharing isn't available in this browser."; }
 };
 
