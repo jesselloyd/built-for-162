@@ -179,7 +179,9 @@ function watchRead() {
 const NOSAVE = "This couldn't be saved. The browser is blocking storage or is out of space.";
 /* The first line or two of a reflection, as plain text. */
 function noteStart(t = '') {
-  if (t.startsWith(RICH)) { const d = new DOMParser().parseFromString(t.slice(RICH.length), 'text/html').body; d.querySelectorAll('figure').forEach(x => x.remove()); t = [...d.childNodes].map(x => x.textContent).join(' '); }
+  if (t.startsWith(RICH)) { const d = new DOMParser().parseFromString(t.slice(RICH.length), 'text/html').body; d.querySelectorAll('figure').forEach(x => x.remove()); d.querySelectorAll('p,h1,h2,h3,h4,li,blockquote,div,br').forEach(x => x.after(' ')); t = d.textContent; }
+  /* typed marks such as **bold**, # Title and [words](link) read as plain words here */
+  t = t.replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1').replace(/(\*\*|__|~~|`)(?=\S)(.+?)\1/g, '$2').replace(/(^|[\s(])[*_](?=\S)([^*_\n]+)[*_](?=[\s).,;:!?]|$)/g, '$1$2').replace(/(^|\n)\s*(#{1,6}|>|[-*+])\s+/g, '$1');
   t = t.replace(/\s+/g, ' ').trim(); return t.length > 160 ? t.slice(0, 160).replace(/\s+\S*$/, '') + '\u2026' : t;
 }
 /* Link previews. Messages can't unlock the app, so each reflection gets a small PUBLIC page and picture in s/ with the day's thought
@@ -238,12 +240,12 @@ async function syncPreviews() {
 }
 /* Looked up ahead of time, because a phone only opens its share sheet straight after a tap. */
 async function findPreview(d) {
-  if (ready[d] || !notes[d] || d > iso()) return;
+  if (ready[d] || !notes[d]) return;
   try { const u = new URL(`${await previewName(d)}.html`, location.href).href; if ((await fetch(u, { method: 'HEAD', cache: 'no-cache' })).ok) ready[d] = u; } catch { /* the plain link still works */ }
 }
 $('share').onclick = async () => {
-  const [date, thought, verse] = D[i], shown = notes[date] && date <= iso(), note = shown ? noteStart(notes[date]) : '', page = shown && ready[date];
-  const url = page || new URL('./', location.href).href, text = `${pretty(date)}\n\n${thought}\n${verse}${note ? `\n\n${date === iso() ? 'Today\'s reflection' : 'Reflection'}: ${note}` : ''}`;
+  const [date, thought, verse] = D[i], note = noteStart(notes[date]), page = notes[date] && ready[date];
+  const url = page || new URL(`./#${date}`, location.href).href, text = `${pretty(date)}\n\n${thought}\n${verse}${note ? `\n\n${date === iso() ? 'Today\'s reflection' : 'Reflection'}: ${note}` : ''}`;
   try {
     if (navigator.share) await navigator.share(page ? { url } : { text, url });
     else { await navigator.clipboard.writeText(`${text}\n\n${url}`); $('status').textContent = 'Copied. Paste it into a message.'; }
@@ -278,14 +280,14 @@ const canWrite = () => !!author && author.role !== 'check';
 let notes = {}, lastFetch = 0, busy = false;
 let author = load(AUTHOR, null);
 const star = () => { const s = el('i', { className: 'mark' }); s.setAttribute('aria-hidden', 'true'); return s; };
-/* Reflections written ahead stay hidden from readers until their day. */
-function visibleNote(d) { return notes[d] && (canWrite() || d <= iso()) ? notes[d] : ''; }
+/* Everyone can read a reflection as soon as it is published, even before its day. */
+function visibleNote(d) { return notes[d] || ''; }
 
 function showNote() {
   const d = D[i][0], t = visibleNote(d), draft = canWrite() && load(DRAFTS, {})[d];
   $('reflection').hidden = !t;
   if ($('noteText').dataset.t !== d + t) { $('noteText').dataset.t = d + t; showRich($('noteText'), t, 'view'); $('readTime').textContent = t ? `${Math.max(1, Math.round(wordCount(t) / 200))} min read` : ''; }
-  $('noteAhead').hidden = !(t && d > iso()); findPreview(d);
+  findPreview(d);
   $('write').hidden = $('editDayText').hidden = !canWrite(); $('write').textContent = draft ? 'Finish draft reflection' : t ? 'Edit reflection' : 'Write a reflection';
 }
 async function refreshNotes(force) {
@@ -573,7 +575,7 @@ async function send(text, done) {
 }
 $('publishNote').onclick = () => {
   const t = richValue(); if (!t) { $('editMsg').textContent = 'Write something first.'; return; }
-  send(t, editing > iso() ? 'Published. Readers will see it when that day arrives.' : 'Published. It can take a few minutes to reach everyone.');
+  send(t, 'Published. It can take a few minutes to reach everyone.');
 };
 $('removeNote').onclick = () => { if (confirm('Remove this reflection for everyone?')) send('', 'Reflection removed. It can take a few minutes to disappear for everyone.'); };
 
