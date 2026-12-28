@@ -10,7 +10,7 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const isDay = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d);
 const clean = raw => ({ done: isObj(raw) && Array.isArray(raw.done) ? [...new Set(raw.done.filter(isDay))] : [] });
 let state = clean(load(DATA, null));
-let prefs = { size: 's', look: 'auto', bible: 'esv', palette: 'year', bannerUntil: 0, ...load(PREFS, {}) };
+let prefs = { size: 's', look: 'auto', palette: 'year', bannerUntil: 0, ...load(PREFS, {}) };
 let askedPersist = false;
 function persist() {
   const ok = save(DATA, state);
@@ -40,7 +40,6 @@ function applyPrefs() {
   r.dataset.size = prefs.size; r.dataset.palette = PALETTES[prefs.palette] ? prefs.palette : 'year';
   r.toggleAttribute('data-dark', prefs.look === 'dark' || (prefs.look === 'auto' && darkQuery.matches));
   for (const g of document.querySelectorAll('[data-pref]')) for (const b of g.children) b.setAttribute('aria-pressed', b.dataset.v === prefs[g.dataset.pref]);
-  for (const b of $('versions').children) b.setAttribute('aria-pressed', b.dataset.v === prefs.bible);
 }
 function setPref(k, v) { prefs[k] = v; save(PREFS, prefs); applyPrefs(); if (typeof D !== 'undefined' && D) { paint(); if ($('settings').open) markPalette(); } }
 darkQuery.addEventListener('change', () => { applyPrefs(); if (D) { paint(); if ($('settings').open) markPalette(); } });
@@ -602,11 +601,11 @@ $('file').onchange = async () => {
 };
 
 /* Bible reader. With an ESV key from Crossway, the ESV is fetched from them each time and shown in the app's own style.
-   NKJV, or the ESV without a working key, opens Bible Gateway's print view in a frame. No Bible text is kept. */
+   Without a working key it opens Bible Gateway's print view in a frame. No Bible text is kept. */
 const BIBLEFILE = 'bible.json';
 let esvKey = null, verseTurn = 0, loadTimer = 0, passage = '';
 const plainRef = ref => ref.replace('\u2013', '-');
-function verseUrl(ref, v) { return `https://www.biblegateway.com/passage/?search=${encodeURIComponent(plainRef(ref))}&version=${v.toUpperCase()}&interface=print`; }
+function verseUrl(ref) { return `https://www.biblegateway.com/passage/?search=${encodeURIComponent(plainRef(ref))}&version=ESV&interface=print`; }
 async function getEsvKey() {
   if (esvKey !== null) return esvKey;
   const r = await fetch(BIBLEFILE, { cache: 'no-cache' });
@@ -638,21 +637,21 @@ function scripture(text) {
 function clearVerse() { verseTurn++; clearTimeout(loadTimer); $('frame').querySelectorAll('iframe,.scripture').forEach(x => x.remove()); }
 function openVerse(ref) { passage = ref; $('verse').showModal(); loadVerse(); }
 async function loadVerse() {
-  clearVerse(); const v = prefs.bible, ref = passage, turn = verseTurn;
+  clearVerse(); const ref = passage, turn = verseTurn;
   $('verseRef').textContent = ref; $('frameMsg').textContent = 'Opening the passage…';
-  $('frame').classList.toggle('own', v === 'esv' && esvKey !== '');
-  if (v === 'esv') try {
+  $('frame').classList.toggle('own', esvKey !== '');
+  try {
     const key = await getEsvKey();
     if (key) { const t = await getEsv(ref, key); if (turn !== verseTurn) return; $('frameMsg').textContent = ''; $('frame').append(scripture(t)); return; }
   } catch (e) { if (e.code === 401 || e.code === 403) esvKey = null; }
   if (turn !== verseTurn) return;
   $('frame').classList.remove('own');
-  const f = el('iframe', { title: `${ref}, ${v.toUpperCase()}` });
+  const f = el('iframe', { title: `${ref}, ESV` });
   f.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox'); /* no scripts: the words don't need them */
   f.style.opacity = 0; /* not visibility: a frame that starts hidden may not scroll on an iPhone */
   f.onload = () => { clearTimeout(loadTimer); f.style.opacity = ''; };
   loadTimer = setTimeout(() => { $('frameMsg').textContent = 'The passage is taking a while. Check your connection, then try again.'; }, 9000);
-  f.src = verseUrl(ref, v);
+  f.src = verseUrl(ref);
   $('frame').append(f);
 }
 $('esvForm').onsubmit = async e => {
@@ -666,7 +665,6 @@ $('esvForm').onsubmit = async e => {
   } catch (x) { say(why(x)); } finally { $('esvGo').disabled = false; }
 };
 $('read').onclick = () => openVerse(D[i][2]);
-$('versions').onclick = e => { const v = e.target.dataset.v; if (v && v !== prefs.bible) { setPref('bible', v); loadVerse(); } };
 $('verse').addEventListener('close', clearVerse);
 for (const d of document.querySelectorAll('dialog')) {
   d.querySelector('[data-close]').onclick = () => d.close();
