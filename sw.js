@@ -1,5 +1,5 @@
 /* Always prefers the newest files from the site. The saved copy is only used when there is no connection. */
-const CACHE = 'built162-v9';
+const CACHE = 'built162-v10';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

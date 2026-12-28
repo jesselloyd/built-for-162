@@ -612,11 +612,15 @@ function loadVerse() {
   $('verseRef').textContent = passage; $('verseOut').href = `https://biblia.com/reference/${ref}?resourceName=${v}`;
   $('frame').querySelector('iframe')?.remove(); $('frameMsg').textContent = 'Opening the passage…'; clearTimeout(loadTimer);
   const f = el('iframe', { title: `${passage}, ${v.toUpperCase()}` });
-  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+  /* Biblia sends phones from its small reader to its full site, which then tries to sign in and is blocked here. ssi=0 skips that.
+     Its scripts stay off on phones: the words don't need them, and they cover the passage with a cookie notice. */
+  const phone = /Android|iPhone|iPod|Mobi/i.test(navigator.userAgent);
+  f.setAttribute('sandbox', (phone ? '' : 'allow-scripts allow-same-origin ') + 'allow-popups allow-popups-to-escape-sandbox');
   f.style.visibility = 'hidden';
   f.onload = () => { clearTimeout(loadTimer); f.style.visibility = ''; };
   loadTimer = setTimeout(() => { $('frameMsg').textContent = 'The passage is taking a while. Check your connection, or use "Open in browser" below.'; }, 9000);
-  f.src = `https://biblia.com/api/plugins/embeddedbible?resourceName=${v}&layout=minimal&startingReference=${ref}&historyButtons=false&navigationBox=false&resourcePicker=false&shareButton=false`;
+  f.src = phone ? `https://biblia.com/books/${v}/${ref}?ssi=0`
+    : `https://biblia.com/api/plugins/embeddedbible?resourceName=${v}&layout=minimal&startingReference=${ref}&historyButtons=false&navigationBox=false&resourcePicker=false&shareButton=false`;
   $('frame').append(f);
 }
 $('read').onclick = () => openVerse(D[i][2]);
