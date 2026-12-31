@@ -275,7 +275,7 @@ $('nm').onclick = () => { m++; grid(); paint(); };
 /* ---------- reflections: one author writes, everyone reads ----------
    All reflections live in one encrypted file, reflections.json, next to the app.
    The author's device saves it to the GitHub repository, which republishes the site. */
-const FILE = 'reflections.json', TEAMFILE = 'challenge.json', EDITFILE = 'edits.json';
+const FILE = 'reflections.json', EDITFILE = 'edits.json';
 const canWrite = () => !!author && author.role !== 'check';
 let notes = {}, lastFetch = 0, busy = false;
 let author = load(AUTHOR, null);
@@ -328,7 +328,7 @@ let remote = {
     return { data: isObj(data) ? data : {}, sha: j.sha };
   },
   async write(file, data, sha) {
-    const r = await gh(file, 'PUT', { message: file === FILE ? 'Update reflections' : file === TEAMFILE ? 'Update challenge' : 'Update wording', content: btoa(await sealJson(data)), sha });
+    const r = await gh(file, 'PUT', { message: file === FILE ? 'Update reflections' : 'Update wording', content: btoa(await sealJson(data)), sha });
     if (!r.ok) throw new Problem(r.status === 422 ? 409 : r.status);
   }
 };
@@ -605,7 +605,7 @@ async function refreshEdits(force) {
     else { const r = await fetch(EDITFILE, { cache: 'no-cache' }); if (r.status === 404) applyEdits({}); else if (r.ok) applyEdits(await openJson(await r.text())); }
   } catch { /* keep the wording already on screen */ }
 }
-function refreshAll(force) { refreshNotes(force); refreshTeam(force); refreshEdits(force); }
+function refreshAll(force) { refreshNotes(force); refreshEdits(force); }
 const readWords = () => Object.fromEntries([...$('wordFields').querySelectorAll('textarea')].map(t => [t.id.slice(2), t.value.trim()]));
 function editWords(day) {
   const key = day ? 'thought' + D[i][0] : 'challenge' + ck, draft = load(DRAFTS, {})[key];
@@ -638,7 +638,7 @@ function guessRepo() {
 }
 function authorPanel() {
   $('authorOff').hidden = !!author; $('authorOn').hidden = !author; $('esvBox').hidden = !canWrite(); $('authorMsg').textContent = '';
-  if (author) { $('authorRepo').textContent = (canWrite() ? 'Reflections, challenge check-offs, and wording changes you make here go out to everyone' : 'Challenge check-offs you make here go out to everyone') + ` through ${author.repo}.`; const wait = Object.keys(ticks).length; $('syncAll').textContent = wait ? 'Some check-offs haven\'t been published yet.' : 'Everything is published.'; $('sendNow').hidden = !wait; $('noteTools').hidden = !canWrite(); } else if ($('repo') && !$('repo').value) $('repo').value = guessRepo();
+  if (author) { $('authorRepo').textContent = canWrite() ? `Reflections and wording changes you make here go out to everyone through ${author.repo}.` : 'Challenge check-offs stay on each phone now, so this one no longer needs admin access.'; $('noteTools').hidden = !canWrite(); } else if ($('repo') && !$('repo').value) $('repo').value = guessRepo();
 }
 $('authorForm').onsubmit = async e => {
   e.preventDefault();
@@ -646,28 +646,25 @@ $('authorForm').onsubmit = async e => {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { $('authorMsg').textContent = 'Enter the repository as username/repository.'; return; }
   if (!token) { $('authorMsg').textContent = 'Paste the author key.'; return; }
   const btn = $('authorGo'); btn.disabled = true; $('authorMsg').textContent = 'Checking…';
-  author = { repo, token, role: $('roleCheck').checked ? 'check' : 'full' };
-  try { await publish({}); save(AUTHOR, author); $('token').value = ''; authorPanel(); showNote(); await shareMine(); drawChallenge(); refreshTeam(true); refreshEdits(true); authorPanel(); $('authorMsg').textContent = canWrite() ? 'You\'re set up. Anything you add or change now goes out to everyone.' : 'You\'re set up. Everyone will see what you check off.'; }
+  author = { repo, token, role: 'full' };
+  try { await publish({}); save(AUTHOR, author); $('token').value = ''; authorPanel(); showNote(); drawChallenge(); refreshEdits(true); authorPanel(); $('authorMsg').textContent = 'You\'re set up. Reflections and wording changes you make now go out to everyone.'; }
   catch (x) { author = null; $('authorMsg').textContent = why(x); }
   finally { btn.disabled = false; }
 };
-$('sendNow').onclick = async () => { $('syncAll').textContent = 'Publishing…'; await sendTicks(); authorPanel(); if (Object.keys(ticks).length) $('authorMsg').textContent = $('syncMsg').textContent; };
-$('authorStop').onclick = async () => {
-  await sendTicks(); if (Object.keys(ticks).length && !confirm('Some check-offs haven\'t been published. Remove access and lose them?')) return;
-  ticks = {}; save(TICKS, ticks); localStorage.removeItem(AUTHOR); author = null; authorPanel(); showNote(); drawChallenge(); refreshTeam(true); $('authorMsg').textContent = 'The author key was removed from this device.'; };
+$('authorStop').onclick = () => { localStorage.removeItem(AUTHOR); author = null; authorPanel(); showNote(); drawChallenge(); $('authorMsg').textContent = 'The author key was removed from this device.'; };
 $('copyOut').onclick = async () => {
   $('authorMsg').textContent = 'Gathering everything…'; const media = {}; let lost = 0;
   for (const id of new Set(Object.values(notes).flatMap(mediaIn))) { try { const b = await getMedia(id); media[id] = { type: b.type, data: await asBase64(b) }; } catch { lost++; } }
-  const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ app: 'built162-reflections', saved: new Date().toISOString(), notes, team, edits, media })], { type: 'application/json' })), download: `built-for-162-reflections-${iso()}.json` });
+  const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ app: 'built162-reflections', saved: new Date().toISOString(), notes, edits, media })], { type: 'application/json' })), download: `built-for-162-reflections-${iso()}.json` });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   $('authorMsg').textContent = lost ? `Backup created, but ${lost} photo or video couldn't be reached. Try again in a few minutes.` : 'Backup created. It isn\'t encrypted, so keep it somewhere private.';
 };
 $('copyIn').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const f = $('file').files[0]; $('file').value = ''; if (!f) return;
-  let add, addTeam, addEdits, media = {}; try { const j = JSON.parse(await f.text()); if (j?.app !== 'built162-reflections') throw 0; add = cleanNotes(j.notes); addTeam = cleanTeam(j.team); addEdits = cleanEdits(j.edits); if (isObj(j.media)) media = j.media; } catch { $('authorMsg').textContent = 'That isn\'t a reflections backup file.'; return; }
+  let add, addEdits, media = {}; try { const j = JSON.parse(await f.text()); if (j?.app !== 'built162-reflections') throw 0; add = cleanNotes(j.notes); addEdits = cleanEdits(j.edits); if (isObj(j.media)) media = j.media; } catch { $('authorMsg').textContent = 'That isn\'t a reflections backup file.'; return; }
   $('authorMsg').textContent = 'Restoring…';
-  try { const missing = Object.fromEntries(Object.entries(add).filter(([d]) => !notes[d])); for (const id of new Set(Object.values(missing).flatMap(mediaIn))) { const m = media[id]; if (!m || !TYPES.test(m.type)) continue; urls.delete(id); await shelf('readwrite', st => st.put(new Blob([b64.from(m.data)], { type: m.type }), id)); await uploadMedia(id, true); } await publish(missing); if (Object.keys(addTeam.checks).length || addTeam.signed.length) { team = cleanTeam(await commit(TEAMFILE, t => mergeTeam(cleanTeam(t), addTeam))); drawChallenge(); } if (Object.keys(addEdits.days).length || Object.keys(addEdits.challenge).length) applyEdits(await commit(EDITFILE, e => { e = cleanEdits(e); return { days: { ...addEdits.days, ...e.days }, challenge: { ...addEdits.challenge, ...e.challenge } }; })); showNote(); $('authorMsg').textContent = `Restored ${Object.keys(missing).length} missing reflections. Existing ones weren't changed.`; }
+  try { const missing = Object.fromEntries(Object.entries(add).filter(([d]) => !notes[d])); for (const id of new Set(Object.values(missing).flatMap(mediaIn))) { const m = media[id]; if (!m || !TYPES.test(m.type)) continue; urls.delete(id); await shelf('readwrite', st => st.put(new Blob([b64.from(m.data)], { type: m.type }), id)); await uploadMedia(id, true); } await publish(missing); if (Object.keys(addEdits.days).length || Object.keys(addEdits.challenge).length) applyEdits(await commit(EDITFILE, e => { e = cleanEdits(e); return { days: { ...addEdits.days, ...e.days }, challenge: { ...addEdits.challenge, ...e.challenge } }; })); showNote(); $('authorMsg').textContent = `Restored ${Object.keys(missing).length} missing reflections. Existing ones weren't changed.`; }
   catch (e) { $('authorMsg').textContent = why(e); }
 };
 
@@ -761,32 +758,23 @@ $('lockNow').onclick = () => { localStorage.removeItem(KEY); location.reload(); 
 /* ---------- 21-day challenge ----------
    The admin's checklist is the one everyone sees. It is saved in challenge.json. Anyone else can
    also keep a private checklist, which stays on their own phone. */
-const MINE = 'built162-challenge', TICKS = 'built162-ticks';
+const MINE = 'built162-challenge';
 const cleanMask = o => { const c = {}; if (isObj(o)) for (const [d, v] of Object.entries(o)) if (isDay(d) && Number.isInteger(v) && v > 0 && v < 64) c[d] = v; return c; };
-const cleanTeam = t => ({ checks: cleanMask(t?.checks), signed: Array.isArray(t?.signed) ? t.signed.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)).slice(0, 2) : [] });
-const mergeTeam = (a, b) => { const c = { ...b.checks }; for (const d in a.checks) c[d] = (c[d] || 0) | a.checks[d]; return { checks: c, signed: a.signed.length ? a.signed : b.signed }; };
-let mine = { checks: {}, spend: [], ...load(MINE, {}) }; mine.checks = cleanMask(mine.checks); mine.signed = cleanTeam(mine).signed;
-let team = { checks: {}, signed: [] }, ticks = load(TICKS, {}), tickTimer = 0, teamFetch = 0, ck = 0, H = null;
+const cleanNames = a => Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)).slice(0, 2) : [];
+/* Everyone's scorecard, covenant and calculator stay on their own phone. None of it is published, the admin's included. */
+let mine = { checks: {}, spend: [], ...load(MINE, {}) }; mine.checks = cleanMask(mine.checks); mine.signed = cleanNames(mine.signed);
+let ck = 0, H = null;
 const chDate = k => iso(new Date(2027, 0, 4 + k, 12));
 const ckOf = d => { const n = Math.round((new Date(d + 'T12:00') - new Date(2027, 0, 4, 12)) / 864e5); return n >= 0 && n < 21 ? n : -1; };
 const nearestCk = () => { const t = iso(); return t < chDate(0) ? 0 : t > chDate(20) ? 20 : ckOf(t); };
 const bits = n => { let c = 0; for (; n; n &= n - 1) c++; return c; };
-function teamMask(d) { let v = team.checks[d] || 0; for (const [b, on] of Object.entries(author && ticks[d] || {})) v = on ? v | 1 << b : v & ~(1 << b); return v; }
-/* The admin's phones keep one shared scorecard that is published. Everyone else has a private one that never leaves the phone. */
-const mask = d => author ? teamMask(d) : mine.checks[d] || 0;
-const signed = () => author ? team.signed : mine.signed;
+const mask = d => mine.checks[d] || 0;
 const score = d => bits(mask(d));
 let canTestAnyDay = false; /* only the test copy turns this on */
 const canCheck = d => canTestAnyDay || d <= iso();
 const total = (from, to, f) => { let n = 0; for (let k = from; k < to; k++) n += f(chDate(k)); return n; };
 const pct = (n, of) => Math.round(n / of * 100) + '%';
 function streak() { let k = Math.min(20, iso() < chDate(0) ? -1 : nearestCk()), n = 0; if (k >= 0 && score(chDate(k)) < 4 && chDate(k) === iso()) k--; while (k >= 0 && score(chDate(k)) >= 4) { n++; k--; } return n; }
-const couple = () => team.signed.length === 2 ? `${team.signed[0]} and ${team.signed[1]}` : '';
-/* Anything checked off before admin access was turned on joins the shared checklist. */
-function shareMine() {
-  for (const [d, v] of Object.entries(mine.checks)) for (let b = 0; b < 6; b++) if (v >> b & 1) (ticks[d] ??= {})[b] = true;
-  mine.checks = {}; save(MINE, mine); save(TICKS, ticks); return sendTicks();
-}
 
 function setupChallenge() {
   ck = nearestCk();
@@ -860,8 +848,7 @@ function drawChallenge() {
   /* checklist */
   const v = mask(d);
   $('editCh').hidden = !canWrite(); $('chSaved').textContent = '';
-  $('chWho').textContent = author ? 'The whole family sees this. Changes publish by themselves a few seconds after you make them.' : 'This is your own scorecard. It stays on this phone, and nobody else sees it.';
-  $('chTeam').textContent = !author && couple() && d <= iso() ? `${couple()}: ${bits(teamMask(d))} of 6 on this day.` : '';
+  $('chWho').textContent = 'This is your own scorecard. It stays on this phone, and nobody else sees it.';
   $('checks').replaceChildren(...H.habits.map((h, b) => {
     const on = !!(v >> b & 1), c = el('input', { type: 'checkbox', checked: on, disabled: !open, id: 'h' + b, onchange: () => tick(d, b, c.checked) });
     return el('label', { htmlFor: 'h' + b }, c, el('span', { textContent: h }));
@@ -876,35 +863,14 @@ function drawScore() {
   const row = (l, a, of) => [el('dt', { textContent: l }), el('dd', {}, el('progress', { max: of, value: a }), el('span', { textContent: `${pct(a, of)}, ${a} of ${of}` }))];
   const st = streak();
   $('totals').replaceChildren(...row('This week', total(w, w + 7, score), 42), ...row('All 21 days', total(0, 21, score), 126), el('dt', { textContent: 'Streak' }), el('dd', { textContent: st ? `${st} day${st > 1 ? 's' : ''} in a row with four or more` : 'None yet. It takes four or more in a day.' }));
-  const s = signed(); $('signed').textContent = s.length ? `Signed by ${s.join(' and ')}` : 'Not signed yet.'; $('signForm').hidden = s.length === 2;
+  const s = mine.signed; $('signed').textContent = s.length ? `Signed by ${s.join(' and ')}` : 'Not signed yet.'; $('signForm').hidden = s.length === 2;
   drawTodayCard();
 }
 function tick(d, b, on) {
-  if (author) { (ticks[d] ??= {})[b] = on; save(TICKS, ticks); $('syncMsg').textContent = 'Publishing…'; clearTimeout(tickTimer); tickTimer = setTimeout(sendTicks, 4000); }
-  else { const v = mine.checks[d] || 0; mine.checks[d] = on ? v | 1 << b : v & ~(1 << b); $('syncMsg').textContent = save(MINE, mine) ? '' : 'This phone couldn\'t save that.'; }
+  const v = mine.checks[d] || 0; mine.checks[d] = on ? v | 1 << b : v & ~(1 << b); $('syncMsg').textContent = save(MINE, mine) ? '' : 'This phone couldn\'t save that.';
   const k = ckOf(d), btn = $('strip').querySelectorAll('button')[k], n = score(d);
   btn.style.setProperty('--p', n / 6 * 360 + 'deg'); btn.classList.toggle('full', n === 6); btn.setAttribute('aria-label', `Day ${k + 1}, ${n} of 6`);
   drawScore();
-}
-async function sendTicks() {
-  clearTimeout(tickTimer); if (!author || !Object.keys(ticks).length) return;
-  const sent = structuredClone(ticks);
-  try {
-    const saved = await commit(TEAMFILE, raw => { const n = cleanTeam(raw); for (const [d, o] of Object.entries(sent)) { let v = n.checks[d] || 0; for (const [b, on] of Object.entries(o)) v = on ? v | 1 << b : v & ~(1 << b); n.checks[d] = v; } return n; });
-    team = cleanTeam(saved);
-    for (const [d, o] of Object.entries(sent)) { for (const b in o) if (ticks[d]?.[b] === o[b]) delete ticks[d][b]; if (ticks[d] && !Object.keys(ticks[d]).length) delete ticks[d]; }
-    save(TICKS, ticks); $('syncMsg').textContent = Object.keys(ticks).length ? 'Publishing…' : 'Published.'; if (Object.keys(ticks).length) tickTimer = setTimeout(sendTicks, 4000);
-    drawScore();
-  } catch (e) { $('syncMsg').textContent = `Saved on this phone but not published yet. It will try again by itself. ${why(e)}`; }
-}
-async function refreshTeam(force) {
-  if (!force && Date.now() - teamFetch < 100000) return; teamFetch = Date.now();
-  try {
-    if (author) { if (Object.keys(ticks).length) await sendTicks(); team = cleanTeam((await remote.read(TEAMFILE)).data); }
-    else { const r = await fetch(TEAMFILE, { cache: 'no-cache' }); if (r.status === 404) team = cleanTeam({}); else if (r.ok) team = cleanTeam(await openJson(await r.text())); else return; }
-    if (tabName === 'challenge') { drawChallenge(); } else drawTodayCard();
-    if (tabName === 'calendar') grid();
-  } catch { /* keep what is already on screen */ }
 }
 $('chPrev').onclick = () => { ck--; drawChallenge(); };
 $('chNext').onclick = () => { ck++; drawChallenge(); };
@@ -916,13 +882,10 @@ $('openGuide').onclick = () => {
 };
 $('openCovenant').onclick = () => { $('covText').replaceChildren(...H.covenant.map(t => el('p', { textContent: t }))); $('covRef').textContent = `Read ${H.covenantRef}`; drawScore(); $('covenant').showModal(); };
 $('covRef').onclick = () => { $('covenant').close(); openVerse(H.covenantRef); };
-$('signForm').onsubmit = async e => {
+$('signForm').onsubmit = e => {
   e.preventDefault(); const a = [$('sign1').value.trim(), $('sign2').value.trim()];
   if (!a[0] || !a[1]) { $('signMsg').textContent = 'Both of you need to type your name.'; return; }
-  if (!author) { mine.signed = cleanTeam({ signed: a }).signed; $('signMsg').textContent = save(MINE, mine) ? 'Signed. It stays on this phone.' : 'This phone couldn\'t save that.'; drawScore(); return; }
-  $('signGo').disabled = true; $('signMsg').textContent = 'Saving…';
-  try { team = cleanTeam(await commit(TEAMFILE, raw => ({ ...cleanTeam(raw), signed: a }))); drawScore(); $('signMsg').textContent = 'Signed. The family can see it too.'; }
-  catch (x) { $('signMsg').textContent = why(x); } finally { $('signGo').disabled = false; }
+  mine.signed = cleanNames(a); $('signMsg').textContent = save(MINE, mine) ? 'Signed. It stays on this phone.' : 'This phone couldn\'t save that.'; drawScore();
 };
 $('openSaver').onclick = () => {
   if (!$('spendRows').children.length) $('spendRows').replaceChildren(...H.spend.map((s, n) => el('label', {}, el('span', { textContent: s }), el('input', { type: 'text', inputMode: 'decimal', value: mine.spend[n] || '', placeholder: '0', oninput: e => { mine.spend[n] = e.target.value.replace(/[^\d.]/g, '').slice(0, 8); save(MINE, mine); saver(); } }))));
@@ -962,7 +925,7 @@ function checkDay() {
   if (wasToday) go(nearest()); else { $('backToday').hidden = i === nearest(); showNote(); }
   if (tabName === 'calendar') { m = +D[i][0].slice(5, 7) - 1; grid(); }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && D) { checkDay(); refreshAll(); watchRead(); } else if (D) sendTicks(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D) { checkDay(); refreshAll(); watchRead(); } });
 setInterval(() => { checkDay(); if (D && !document.hidden) refreshAll(); }, 60000);
 addEventListener('online', () => { if (D) refreshAll(true); });
 addEventListener('storage', e => { if (e.key === DATA && D) { state = clean(load(DATA, null)); marks(); if (tabName === 'calendar') grid(); } });

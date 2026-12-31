@@ -118,7 +118,7 @@
         <article class="card c5"><h3>Scorecard</h3>
           <div class="scoreline"><div class="ring" id="scoreRing"><span id="scoreN"></span></div><p id="scoreText" role="status"></p></div>
           <div class="checks" id="checks"></div><p class="note" id="chLocked" hidden></p>
-          <p class="hint" id="chWho"></p><p class="note" id="chTeam"></p><p class="note" id="syncMsg" role="status"></p>
+          <p class="hint" id="chWho"></p><p class="note" id="syncMsg" role="status"></p>
           <dl class="totals" id="totals"></dl>
           <h4>All 21 days</h4><div id="strip"></div>
         </article>
@@ -165,7 +165,6 @@
           <input id="repo" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="username/repository">
           <label for="token">Admin key</label>
           <input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
-          <label class="opt"><input type="checkbox" id="roleCheck"><span>Checklist only. This device can't write reflections or edit wording.</span></label>
           <p class="hint">The key stays on this device. Don't share it with anyone who shouldn't be able to change the app.</p>
           <button class="btn primary wide" id="authorGo">Turn on admin access</button>
         </form>
@@ -173,7 +172,6 @@
     </div>
     <div id="authorOn" hidden>
       <p id="authorRepo"></p>
-      <p class="note" id="syncAll" role="status"></p><button class="btn wide" id="sendNow" hidden>Publish now</button>
       <div class="pair" id="noteTools"><button class="btn" id="copyOut">Back up</button><button class="btn" id="copyIn">Restore</button></div>
       <div id="esvBox"><details><summary>Show the ESV in the app's own style</summary>
         <form id="esvForm">
