@@ -149,7 +149,7 @@ body::before{content:"";position:fixed;z-index:3;top:0;left:0;right:0;height:env
 #insertPanel{display:grid;gap:.6rem;margin-top:.5rem;padding:1rem;border-radius:14px;background:var(--card);border:1.5px solid var(--line)}#insertPanel label{font-weight:600}#panelForm .pair .btn{flex:0 0 auto}#edit{height:92dvh}
 .sheetbody{flex:1 1 auto;align-content:start;grid-auto-rows:max-content}
 .toolwrap{margin:0 -5px;padding-inline:5px}
-[data-role=admin] .for-family,[data-role=family] .for-admin{display:none!important}
+
 /* nothing may push past its box: grid and flex children can shrink, and long words and links wrap */
 *{min-width:0}body,button,input,textarea{overflow-wrap:anywhere}
 #today .pad,.card,.reflection,.season,.checks,.moves li,.palettes button,.soon{grid-template-columns:minmax(0,1fr)}

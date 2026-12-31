@@ -116,7 +116,7 @@ function start(content) {
     el('ul', {}, ...C.creed.close.match(/[^.]+\./g).map(t => el('li', { textContent: t.trim() }))),
     el('p', { textContent: C.creed.verse }));
   $('lock').hidden = true; $('app').hidden = false;
-  setupChallenge(); markRole(); render(); tab('today'); refreshAll(true);
+  setupChallenge(); render(); tab('today'); refreshAll(true);
 }
 function tab(name) {
   tabName = name;
@@ -580,7 +580,7 @@ $('publishNote').onclick = () => {
 $('removeNote').onclick = () => { if (confirm('Remove this reflection for everyone?')) send('', 'Reflection removed. It can take a few minutes to disappear for everyone.'); };
 
 /* ---------- wording edits: the admin can change a daily thought or any part of a challenge day ---------- */
-const FIELDS = [['title', 'Title', 1], ['devo', 'Devotional (leave a blank line between paragraphs)', 12], ['question', 'Talk about it', 3], ['prayer', 'Prayer', 4], ['food', 'Food', 2], ['famFood', 'Food, as the family sees it', 2], ['money', 'Money', 3], ['famMoney', 'Money, as the family sees it', 3], ['evening', 'Tonight', 2], ['cheer', 'Note for the day (one or two lines)', 3]];
+const FIELDS = [['title', 'Title', 1], ['devo', 'Devotional (leave a blank line between paragraphs)', 12], ['question', 'Talk about it', 3], ['prayer', 'Prayer', 4], ['food', 'Food', 2], ['money', 'Money', 3], ['evening', 'Tonight', 2], ['cheer', 'Note for the day (one or two lines)', 3]];
 let edits = { days: {}, challenge: {} }, baseDays = [], baseCh = [], editFetch = 0, wording = null;
 const asText = (f, v) => f === 'devo' ? v.join('\n\n') : v;
 function cleanEdits(e) {
@@ -765,14 +765,16 @@ const MINE = 'built162-challenge', TICKS = 'built162-ticks';
 const cleanMask = o => { const c = {}; if (isObj(o)) for (const [d, v] of Object.entries(o)) if (isDay(d) && Number.isInteger(v) && v > 0 && v < 64) c[d] = v; return c; };
 const cleanTeam = t => ({ checks: cleanMask(t?.checks), signed: Array.isArray(t?.signed) ? t.signed.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)).slice(0, 2) : [] });
 const mergeTeam = (a, b) => { const c = { ...b.checks }; for (const d in a.checks) c[d] = (c[d] || 0) | a.checks[d]; return { checks: c, signed: a.signed.length ? a.signed : b.signed }; };
-let mine = { checks: {}, spend: [], ...load(MINE, {}) }; mine.checks = cleanMask(mine.checks);
+let mine = { checks: {}, spend: [], ...load(MINE, {}) }; mine.checks = cleanMask(mine.checks); mine.signed = cleanTeam(mine).signed;
 let team = { checks: {}, signed: [] }, ticks = load(TICKS, {}), tickTimer = 0, teamFetch = 0, ck = 0, H = null;
 const chDate = k => iso(new Date(2027, 0, 4 + k, 12));
 const ckOf = d => { const n = Math.round((new Date(d + 'T12:00') - new Date(2027, 0, 4, 12)) / 864e5); return n >= 0 && n < 21 ? n : -1; };
 const nearestCk = () => { const t = iso(); return t < chDate(0) ? 0 : t > chDate(20) ? 20 : ckOf(t); };
 const bits = n => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 function teamMask(d) { let v = team.checks[d] || 0; for (const [b, on] of Object.entries(author && ticks[d] || {})) v = on ? v | 1 << b : v & ~(1 << b); return v; }
-const mask = teamMask;
+/* The admin's phones keep one shared scorecard that is published. Everyone else has a private one that never leaves the phone. */
+const mask = d => author ? teamMask(d) : mine.checks[d] || 0;
+const signed = () => author ? team.signed : mine.signed;
 const score = d => bits(mask(d));
 let canTestAnyDay = false; /* only the test copy turns this on */
 const canCheck = d => canTestAnyDay || d <= iso();
@@ -795,8 +797,8 @@ function drawTodayCard() {
   const before = left > 0, show = before ? i === nearest() && left <= 30 : k >= 0;
   $('chCard').hidden = !show; if (!show) return;
   $('chCardTop').textContent = before ? (left === 1 ? 'Starts tomorrow' : `Starts in ${left} days`) : `Day ${k + 1} of 21`;
-  $('chCardTitle').textContent = before ? (author ? '21-day challenge' : 'Follow the 21-day challenge') : H.days[k].title;
-  $('chCardSub').textContent = before ? author ? 'Look through the plan before it starts.' : 'See what they\'ll be doing each day.' : `${H.days[k].move.name}. ${score(D[i][0])} of 6 done.`;
+  $('chCardTitle').textContent = before ? '21-day challenge' : H.days[k].title;
+  $('chCardSub').textContent = before ? 'Look through the plan before it starts.' : `${H.days[k].move.name}. ${score(D[i][0])} of 6 done.`;
   $('chCard').onclick = () => { ck = before ? 0 : k; tab('challenge'); };
 }
 const svgEl = (t, a) => { const n = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) n.setAttribute(k, a[k]); return n; };
@@ -827,20 +829,16 @@ const MOVES = {
   bird: [{ head: [82, 46], body: 'M73 51L40 54L42 84H26M72 52L72 85' }, { head: [82, 46], body: 'M73 51L40 54L10 48M72 52L98 44', far: 'M40 54L42 84H26M72 52L72 85' }]
 };
 
-/* wording marked for the admin or the family is shown or hidden by this */
-const markRole = () => { document.documentElement.dataset.role = author ? 'admin' : 'family'; };
 function drawWords() {
   const x = H.days[ck];
   $('chTitle').textContent = x.title;
   $('chRefs').replaceChildren(...x.refs.map(r => el('button', { type: 'button', className: 'btn', textContent: `Read ${r}`, onclick: () => openVerse(r) })));
-  $('chDevo').replaceChildren(...(author || edits.challenge[ck]?.devo ? x.devo : x.famDevo).map(p => el('p', { textContent: p })));
+  $('chDevo').replaceChildren(...x.devo.map(p => el('p', { textContent: p })));
   $('chAsk').textContent = x.question; $('chPray').textContent = x.prayer;
-  /* people following along get the day described, not assigned. An edited line without its own family version is shown as edited. */
-  const ed = edits.challenge[ck] || {}, fam = (f, g) => author || ed[f] && !ed[g] ? x[f] : x[g];
-  $('chFood').textContent = fam('food', 'famFood'); $('chMoney').textContent = fam('money', 'famMoney'); lines($('chCheer'), x.cheer); $('chEve').textContent = x.evening;
+  $('chFood').textContent = x.food; $('chMoney').textContent = x.money; lines($('chCheer'), x.cheer); $('chEve').textContent = x.evening;
 }
 function drawChallenge() {
-  if (!H) return; markRole();
+  if (!H) return;
   const x = H.days[ck], d = chDate(ck), w = Math.floor(ck / 7), wk = H.weeks[w], t = iso(), open = canCheck(d);
   $('chDay').textContent = `Day ${ck + 1} of 21`; $('chDate').textContent = pretty(d);
   $('chPrev').disabled = ck === 0; $('chNext').disabled = ck === 20;
@@ -855,35 +853,35 @@ function drawChallenge() {
   /* body */
   const mv = x.move, ex = H.exercises[mv.kind];
   $('chMove').textContent = mv.name;
-  $('chMoveText').textContent = !author ? (ex ? `${wk.circuits.replace(/, as you.*/, '')} of five strength moves${mv.text ? `, then a ${mv.text}` : ''}.` : mv.kind === 'I' ? `A ${mv.text}, switching between fast and easy.` : /[.]$/.test(mv.text) ? mv.text : mv.text + '.') : ex ? `Do ${wk.circuits} of the five moves below.${mv.text ? ` Then take a ${mv.text}.` : ''} Rest when you need to.` : mv.kind === 'I' ? `${mv.text}. ${H.interval}` : /[.]$/.test(mv.text) ? mv.text : mv.text + '.';
+  $('chMoveText').textContent = ex ? `Do ${wk.circuits} of the five moves below.${mv.text ? ` Then take a ${mv.text}.` : ''} Rest when you need to.` : mv.kind === 'I' ? `${mv.text}. ${H.interval}` : /[.]$/.test(mv.text) ? mv.text : mv.text + '.';
   $('chMoves').hidden = !ex;
-  if (ex) $('chMoveList').replaceChildren(...ex.map(e => el('li', {}, figure(e.art), el('h4', { textContent: e.name }), el('p', { className: 'reps', textContent: e.reps }), ...(author ? [el('p', { textContent: e.how }), el('p', { className: 'hint', textContent: `Easier: ${e.easy}` })] : []))));
+  if (ex) $('chMoveList').replaceChildren(...ex.map(e => el('li', {}, figure(e.art), el('h4', { textContent: e.name }), el('p', { className: 'reps', textContent: e.reps }), el('p', { textContent: e.how }), el('p', { className: 'hint', textContent: `Easier: ${e.easy}` }))));
   drawWords();
   /* checklist */
   const v = mask(d);
   $('editCh').hidden = !canWrite(); $('chSaved').textContent = '';
-  $('chWho').textContent = author ? 'The whole family sees this. Changes publish by themselves a few seconds after you make them.' : couple() ? `Kept by ${couple()}.` : '';
-  $('chFollow').textContent = couple() ? `Follow along with ${couple()}.` : 'Follow along with the couple doing the challenge.';
+  $('chWho').textContent = author ? 'The whole family sees this. Changes publish by themselves a few seconds after you make them.' : 'This is your own scorecard. It stays on this phone, and nobody else sees it.';
+  $('chTeam').textContent = !author && couple() && d <= iso() ? `${couple()}: ${bits(teamMask(d))} of 6 on this day.` : '';
   $('checks').replaceChildren(...H.habits.map((h, b) => {
-    const on = !!(v >> b & 1), c = el('input', { type: 'checkbox', checked: on, disabled: !open || !author, id: 'h' + b, onchange: () => tick(d, b, c.checked) });
+    const on = !!(v >> b & 1), c = el('input', { type: 'checkbox', checked: on, disabled: !open, id: 'h' + b, onchange: () => tick(d, b, c.checked) });
     return el('label', { htmlFor: 'h' + b }, c, el('span', { textContent: h }));
   }));
-  $('checks').classList.toggle('view', !author);
-  $('chLocked').hidden = open || !author; $('chLocked').textContent = `These can be checked off starting ${pretty(d, { month: 'long', day: 'numeric' })}.`;
+  $('chLocked').hidden = open; $('chLocked').textContent = `These can be checked off starting ${pretty(d, { month: 'long', day: 'numeric' })}.`;
   drawScore();
 }
 function drawScore() {
   const d = chDate(ck), w = Math.floor(ck / 7) * 7, n = score(d);
   $('scoreN').textContent = `${n} of 6`; $('scoreRing').style.setProperty('--p', n / 6 * 360 + 'deg');
-  $('scoreText').textContent = n === 6 ? 'All six done.' : n ? (author ? `${6 - n} left.` : d === iso() ? 'So far today.' : `${n} of the six habits.`) : !author && d > iso() ? 'This day hasn\'t started yet.' : 'Nothing checked off yet.';
+  $('scoreText').textContent = n === 6 ? 'All six done.' : n ? `${6 - n} left.` : 'Nothing checked off yet.';
   const row = (l, a, of) => [el('dt', { textContent: l }), el('dd', {}, el('progress', { max: of, value: a }), el('span', { textContent: `${pct(a, of)}, ${a} of ${of}` }))];
   const st = streak();
-  $('totals').replaceChildren(...row('This week', total(w, w + 7, score), 42), ...row('All 21 days', total(0, 21, score), 126), el('dt', { textContent: 'Streak' }), el('dd', { textContent: st ? `${st} day${st > 1 ? 's' : ''} in a row with four or more` : author ? 'None yet. It takes four or more in a day.' : 'None yet' }));
-  const s = team.signed; $('signed').textContent = s.length ? `Signed by ${s.join(' and ')}` : 'Not signed yet.'; $('signForm').hidden = !author || s.length === 2;
+  $('totals').replaceChildren(...row('This week', total(w, w + 7, score), 42), ...row('All 21 days', total(0, 21, score), 126), el('dt', { textContent: 'Streak' }), el('dd', { textContent: st ? `${st} day${st > 1 ? 's' : ''} in a row with four or more` : 'None yet. It takes four or more in a day.' }));
+  const s = signed(); $('signed').textContent = s.length ? `Signed by ${s.join(' and ')}` : 'Not signed yet.'; $('signForm').hidden = s.length === 2;
   drawTodayCard();
 }
 function tick(d, b, on) {
-  (ticks[d] ??= {})[b] = on; save(TICKS, ticks); $('syncMsg').textContent = 'Publishing…'; clearTimeout(tickTimer); tickTimer = setTimeout(sendTicks, 4000);
+  if (author) { (ticks[d] ??= {})[b] = on; save(TICKS, ticks); $('syncMsg').textContent = 'Publishing…'; clearTimeout(tickTimer); tickTimer = setTimeout(sendTicks, 4000); }
+  else { const v = mine.checks[d] || 0; mine.checks[d] = on ? v | 1 << b : v & ~(1 << b); $('syncMsg').textContent = save(MINE, mine) ? '' : 'This phone couldn\'t save that.'; }
   const k = ckOf(d), btn = $('strip').querySelectorAll('button')[k], n = score(d);
   btn.style.setProperty('--p', n / 6 * 360 + 'deg'); btn.classList.toggle('full', n === 6); btn.setAttribute('aria-label', `Day ${k + 1}, ${n} of 6`);
   drawScore();
@@ -914,13 +912,14 @@ $('calChallenge').onclick = () => { ck = Math.max(0, ckOf(D[i][0])); if (ckOf(D[
 document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => document.querySelector('article.' + b.dataset.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
 $('openGuide').onclick = () => {
   const list = a => a.map(t => el('li', { textContent: t }));
-  $('eatList').replaceChildren(...list(H.eat)); $('skipList').replaceChildren(...list(H.skip)); $('safeList').replaceChildren(...list(H.safety)); markRole(); $('guide').showModal();
+  $('eatList').replaceChildren(...list(H.eat)); $('skipList').replaceChildren(...list(H.skip)); $('safeList').replaceChildren(...list(H.safety)); $('guide').showModal();
 };
 $('openCovenant').onclick = () => { $('covText').replaceChildren(...H.covenant.map(t => el('p', { textContent: t }))); $('covRef').textContent = `Read ${H.covenantRef}`; drawScore(); $('covenant').showModal(); };
 $('covRef').onclick = () => { $('covenant').close(); openVerse(H.covenantRef); };
 $('signForm').onsubmit = async e => {
   e.preventDefault(); const a = [$('sign1').value.trim(), $('sign2').value.trim()];
   if (!a[0] || !a[1]) { $('signMsg').textContent = 'Both of you need to type your name.'; return; }
+  if (!author) { mine.signed = cleanTeam({ signed: a }).signed; $('signMsg').textContent = save(MINE, mine) ? 'Signed. It stays on this phone.' : 'This phone couldn\'t save that.'; drawScore(); return; }
   $('signGo').disabled = true; $('signMsg').textContent = 'Saving…';
   try { team = cleanTeam(await commit(TEAMFILE, raw => ({ ...cleanTeam(raw), signed: a }))); drawScore(); $('signMsg').textContent = 'Signed. The family can see it too.'; }
   catch (x) { $('signMsg').textContent = why(x); } finally { $('signGo').disabled = false; }
